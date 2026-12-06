@@ -1,0 +1,39 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "request-tracker-client-side-solution",
+    "id": "6d23f924-3acd-4345-ad08-5ff70c1c5db5",
+    "version": "1.0.0.0",
+    "includeClientSideAssets": true,
+    "skipFeatureDeployment": true,
+    "developer": {
+      "name": "",
+      "websiteUrl": "",
+      "privacyUrl": "",
+      "termsOfUseUrl": "",
+      "mpnId": "Undefined-1.24.2"
+    },
+    "metadata": {
+      "shortDescription": {
+        "default": "request-tracker description"
+      },
+      "longDescription": {
+        "default": "request-tracker description"
+      },
+      "screenshotPaths": [],
+      "videoUrl": "",
+      "categories": []
+    },
+    "features": [
+      {
+        "title": "request-tracker Feature",
+        "description": "The feature that activates elements of the request-tracker solution.",
+        "id": "5cfa54bf-c89b-4d50-bd5f-0220d4d38b8a",
+        "version": "1.0.0.0"
+      }
+    ]
+  },
+  "paths": {
+    "zippedPackage": "solution/request-tracker.sppkg"
+  }
+}

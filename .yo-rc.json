@@ -1,0 +1,18 @@
+{
+  "@microsoft/generator-sharepoint": {
+    "useGulp": false,
+    "plusBeta": false,
+    "isCreatingSolution": true,
+    "nodeVersion": "26.13.0",
+    "sdksVersions": {},
+    "version": "1.24.2",
+    "libraryName": "request-tracker",
+    "libraryId": "6d23f924-3acd-4345-ad08-5ff70c1c5db5",
+    "environment": "spo",
+    "packageManager": "npm",
+    "solutionName": "request-tracker",
+    "solutionShortDescription": "request-tracker description",
+    "skipFeatureDeployment": true,
+    "componentType": "webpart"
+  }
+}
