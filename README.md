@@ -1,77 +1,151 @@
-# request-tracker
+# Request Tracker
 
-## Summary
+A full-page single-page app (SPA) for SharePoint Online, built as an SPFx web part. Users submit requests. Members of a triage group move them through a fixed workflow and close them with resolution notes. Data lives in a SharePoint list, and the app runs entirely in the browser under the signed-in user's permissions. There is no backend.
 
-Short summary on functionality and used technologies.
+```
+New ──> In Review ──> In Progress ──> Resolved
+ │          │
+ └──────────┴──> Rejected
+```
 
-[picture of the solution in action, if possible]
+## Stack
 
-## Used SharePoint Framework Version
+![SPFx](https://img.shields.io/badge/SPFx-1.24.2-green.svg)
+![React](https://img.shields.io/badge/React-18.3.1-blue.svg)
+![PnPjs](https://img.shields.io/badge/PnPjs-4.23.0-blue.svg)
 
-![version](https://img.shields.io/badge/version-1.24.2-green.svg)
+| Layer | Technology |
+| --- | --- |
+| Host | SharePoint Online single part app page (`SharePointFullPage`) |
+| UI | React 18.3.1, Fluent UI v8 |
+| Routing | React Router 6, `HashRouter` (routes live after `#`, e.g. `Requests.aspx#/item/42`) |
+| Data | PnPjs v4 against a SharePoint list |
+| Build | Heft toolchain, TypeScript 5.8 |
+| Provisioning and deploy | PnP PowerShell |
 
-## Applies to
+## Features
 
-- [SharePoint Framework](https://aka.ms/spfx)
-- [Microsoft 365 tenant](https://docs.microsoft.com/sharepoint/dev/spfx/set-up-your-developer-tenant)
+- **List view.** Filters for status, category and "my requests only", debounced title search, and paging with Load more.
+- **Detail view.** Status buttons come from a single transition map, and resolution notes are required to resolve or reject a request.
+- **One form for create and edit.** It validates input, saves due dates as date-only values that don't shift across time zones, and lets triagers assign a request to a member of the triage group.
+- **Concurrency check.** A save is refused if someone else changed the item since it was loaded, so users don't silently overwrite each other.
+- **Role-aware UI.** Requesters see their own requests by default and can edit a request only while it is `New`. Triagers, meaning members of the triage group or site admins, see everything and can act on any request.
+- **Large-list safe.** Every filtered column is indexed, and the non-indexed search filter is applied last.
 
-> Get your own free development tenant by subscribing to [Microsoft 365 developer program](http://aka.ms/o365devprogram)
+## Project structure
+
+```
+request-tracker/
+├── config/package-solution.json        Solution ID, version, .sppkg output path
+├── scripts/
+│   ├── Provision-RequestsList.ps1      Creates the list, columns, indexes, triage group
+│   └── Deploy-RequestTracker.ps1       Uploads and publishes the .sppkg tenant-wide
+└── src/
+    ├── models/Request.ts               Types, choice values, status transitions, ConflictError
+    ├── services/
+    │   ├── pnp.ts                      PnPjs instance bound to the SPFx context
+    │   └── RequestService.ts           All SharePoint reads and writes
+    └── webparts/requestTracker/
+        ├── RequestTrackerWebPart.ts    SPFx entry: initializes PnPjs, mounts React
+        ├── RequestTrackerWebPart.manifest.json
+        └── components/
+            ├── App.tsx                 Loads the current user, context, routes
+            ├── AppContext.ts           Shared service, user and triage group
+            ├── Shell.tsx               Header and navigation
+            ├── common/StatusBadge.tsx
+            └── pages/
+                ├── RequestListPage.tsx      #/
+                ├── RequestDetailPage.tsx    #/item/:id
+                └── RequestFormPage.tsx      #/new and #/item/:id/edit
+```
+
+Dependencies only point downward: pages call `RequestService`, and only `RequestService` calls SharePoint.
 
 ## Prerequisites
 
-> Any special pre-requisites?
+- Node.js 22.14+, 24 or 26 (26 LTS recommended for SPFx 1.24)
+- A SharePoint Online tenant with a tenant app catalog
+- [PnP.PowerShell](https://pnp.github.io/powershell/) and your own Entra app registration for it (used as `$ClientId` in both scripts)
+- Permission to create lists and groups on the target site, and to deploy to the app catalog
 
-## Solution
+## Setup
 
-| Solution    | Author(s)                                               |
-| ----------- | ------------------------------------------------------- |
-| folder name | Author details (name, company, twitter alias with link) |
+1. **Install**
+
+   ```powershell
+   git clone https://github.com/MetaShawn/request-tracker.git
+   cd request-tracker
+   npm install
+   ```
+
+2. **Provision the list.** In `scripts/Provision-RequestsList.ps1`, set `$SiteURL` and `$ClientId`. Run once with `$TestRun = $true` to preview, then with `$false` to make the changes.
+
+3. **Add triagers.** Add people to the **Request Triage** SharePoint group. Site admins count as triagers automatically.
+
+4. **Build**
+
+   ```powershell
+   npm run build
+   ```
+
+   This writes `sharepoint/solution/request-tracker.sppkg`.
+
+5. **Deploy.** In `scripts/Deploy-RequestTracker.ps1`, set `$TenantURL`, `$ClientId` and `$PackagePath`, then run it.
+
+6. **Create the app page.** On the site, choose New → Page, select the app page option, and pick **Request Tracker**.
+
+### Local debugging
+
+Set `initialPage` in `config/serve.json` to a page on your dev site, run `npm start`, and load the debug manifests with the [SPFx developer toolbar](https://learn.microsoft.com/sharepoint/dev/spfx/debug-modern-pages). The SharePoint Online workbench was retired on December 1, 2026.
+
+## Configuration
+
+The web part's property pane holds two settings. The defaults match what the provisioning script creates.
+
+| Property | Default | Purpose |
+| --- | --- | --- |
+| `listTitle` | `Requests` | The list the app reads and writes |
+| `triageGroup` | `Request Triage` | The SharePoint group whose members can triage |
+
+### List schema
+
+| Internal name | Type | Notes |
+| --- | --- | --- |
+| `Title` | Text | Built-in |
+| `RequestDescription` | Note | Named this way to avoid a clash with the built-in `Description` field |
+| `Category` | Choice | Facilities, IT, HR, Other. Indexed |
+| `Priority` | Choice | Low, Normal, High, Urgent. Default: Normal |
+| `Status` | Choice | New, In Review, In Progress, Resolved, Rejected. Default: New. Indexed |
+| `DueDate` | DateTime | Date only |
+| `AssignedTo` | User | Indexed |
+| `ResolutionNotes` | Note | Required by the UI to resolve or reject |
+
+The choice values must match the union types in `src/models/Request.ts`. Change them in both places.
+
+## Updating
+
+Bump `version` in `config/package-solution.json`, then run `npm run build` and the deploy script again. Existing app pages pick up the new version automatically.
+
+## Known limitations
+
+- **The triage rules are enforced in the UI only.** By default the list inherits site permissions, so any site member can edit any item directly. To lock it down, break inheritance on the list and set item-level permissions to "edit own items".
+- **The concurrency check reads, then writes.** That leaves a small race window between the two calls. Passing the item's ETag to `item.update()` would make the check atomic.
+- **Search uses `substringof` on Title.** That filter can't use an index, so on lists over 5,000 items, pair it with an indexed filter.
 
 ## Version history
 
-| Version | Date             | Comments        |
-| ------- | ---------------- | --------------- |
-| 1.1     | March 10, 2021   | Update comment  |
-| 1.0     | January 29, 2021 | Initial release |
+| Version | Date | Comments |
+| --- | --- | --- |
+| 1.0.0.0 | December 9, 2026 | First complete build: list, detail, form, provisioning and deploy scripts |
 
 ## Disclaimer
 
 **THIS CODE IS PROVIDED _AS IS_ WITHOUT WARRANTY OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING ANY IMPLIED WARRANTIES OF FITNESS FOR A PARTICULAR PURPOSE, MERCHANTABILITY, OR NON-INFRINGEMENT.**
 
----
-
-## Minimal Path to Awesome
-
-- Clone this repository
-- Ensure that you are at the solution folder
-- in the command-line run:
-  - `npm install -g @rushstack/heft`
-  - `npm install`
-  - `heft start`
-
-> Include any additional steps as needed.
-
-Other build commands can be listed using `heft --help`.
-
-## Features
-
-Description of the extension that expands upon high-level summary above.
-
-This extension illustrates the following concepts:
-
-- topic 1
-- topic 2
-- topic 3
-
-> Notice that better pictures and documentation will increase the sample usage and the value you are providing for others. Thanks for your submissions advance.
-
-> Share your web part with others through Microsoft 365 Patterns and Practices program to get visibility and exposure. More details on the community, open-source projects and other activities from http://aka.ms/m365pnp.
-
 ## References
 
-- [Getting started with SharePoint Framework](https://docs.microsoft.com/sharepoint/dev/spfx/set-up-your-developer-tenant)
-- [Building for Microsoft teams](https://docs.microsoft.com/sharepoint/dev/spfx/build-for-teams-overview)
-- [Use Microsoft Graph in your solution](https://docs.microsoft.com/sharepoint/dev/spfx/web-parts/get-started/using-microsoft-graph-apis)
-- [Publish SharePoint Framework applications to the Marketplace](https://docs.microsoft.com/sharepoint/dev/spfx/publish-to-marketplace-overview)
-- [Microsoft 365 Patterns and Practices](https://aka.ms/m365pnp) - Guidance, tooling, samples and open-source controls for your Microsoft 365 development
-- [Heft Documentation](https://heft.rushstack.io/)
+- [Single part app pages in SharePoint Online](https://learn.microsoft.com/sharepoint/dev/spfx/web-parts/single-part-app-pages)
+- [Upgrade to React 18 in SPFx 1.24](https://learn.microsoft.com/sharepoint/dev/spfx/react-18-upgrade)
+- [PnPjs documentation](https://pnp.github.io/pnpjs/)
+- [PnP PowerShell](https://pnp.github.io/powershell/)
+- [Heft documentation](https://heft.rushstack.io/)
