@@ -1,17 +1,22 @@
 #------------------------------------------------------
 # CONFIGURATION - update these values before running
+# Real values can go in scripts/config.local.ps1 (gitignored);
+# anything set there overrides the placeholders below.
 #------------------------------------------------------
 $SiteURL        = "https://yourtenant.sharepoint.com/sites/yoursite"
 $ClientId       = "00000000-0000-0000-0000-000000000000"   # your PnP PowerShell app registration
 $ListName       = "Requests"
 $TriageGroup    = "Request Triage"
-$TestRun        = $false   # Set to $false to execute write operations
+$TestRun        = $true    # Set to $false to execute write operations
+
+$LocalConfig = Join-Path $PSScriptRoot "config.local.ps1"
+If (Test-Path $LocalConfig) { . $LocalConfig }
 
 #------------------------------------------------------
 # CONNECT
 #------------------------------------------------------
 Import-Module PnP.PowerShell -ErrorAction Stop
-Connect-PnPOnline -Url $SiteURL -Interactive -ClientId $ClientId
+Connect-PnPOnline -Url $SiteURL -Interactive -ClientId $ClientId -ErrorAction Stop
 
 #------------------------------------------------------
 # MAIN LOGIC

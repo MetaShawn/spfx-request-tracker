@@ -1,16 +1,21 @@
 #------------------------------------------------------
 # CONFIGURATION - update these values before running
+# Real values can go in scripts/config.local.ps1 (gitignored);
+# anything set there overrides the placeholders below.
 #------------------------------------------------------
 $TenantURL     = "https://yourtenant.sharepoint.com"
 $ClientId      = "00000000-0000-0000-0000-000000000000"   # your PnP PowerShell app registration
-$PackagePath   = "C:\path\to\spfx-request-tracker\sharepoint\solution\request-tracker.sppkg"
-$TestRun       = $false   # Set to $false to upload and publish
+$PackagePath   = Join-Path $PSScriptRoot "..\sharepoint\solution\request-tracker.sppkg"
+$TestRun       = $true    # Set to $false to upload and publish
+
+$LocalConfig = Join-Path $PSScriptRoot "config.local.ps1"
+If (Test-Path $LocalConfig) { . $LocalConfig }
 
 #------------------------------------------------------
 # CONNECT
 #------------------------------------------------------
 Import-Module PnP.PowerShell -ErrorAction Stop
-Connect-PnPOnline -Url $TenantURL -Interactive -ClientId $ClientId
+Connect-PnPOnline -Url $TenantURL -Interactive -ClientId $ClientId -ErrorAction Stop
 
 #------------------------------------------------------
 # MAIN LOGIC

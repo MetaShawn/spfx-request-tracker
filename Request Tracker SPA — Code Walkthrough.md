@@ -873,18 +873,23 @@ Two PnP PowerShell scripts set up the SharePoint side and ship the package. Both
 ```powershell
 #------------------------------------------------------
 # CONFIGURATION - update these values before running
+# Real values can go in scripts/config.local.ps1 (gitignored);
+# anything set there overrides the placeholders below.
 #------------------------------------------------------
 $SiteURL        = "https://yourtenant.sharepoint.com/sites/yoursite"
 $ClientId       = "00000000-0000-0000-0000-000000000000"   # your PnP PowerShell app registration
 $ListName       = "Requests"
 $TriageGroup    = "Request Triage"
-$TestRun        = $false   # Set to $false to execute write operations
+$TestRun        = $true    # Set to $false to execute write operations
+
+$LocalConfig = Join-Path $PSScriptRoot "config.local.ps1"
+If (Test-Path $LocalConfig) { . $LocalConfig }
 
 #------------------------------------------------------
 # CONNECT
 #------------------------------------------------------
 Import-Module PnP.PowerShell -ErrorAction Stop
-Connect-PnPOnline -Url $SiteURL -Interactive -ClientId $ClientId
+Connect-PnPOnline -Url $SiteURL -Interactive -ClientId $ClientId -ErrorAction Stop
 
 #------------------------------------------------------
 # MAIN LOGIC
@@ -967,24 +972,30 @@ Try {
 - **`DefaultValue = "New"`** is why the form never sends a status on create. SharePoint fills it in.
 - **`DisplayFormat = 0`** makes Due Date date-only. That pairs with `toDateOnlyIso` in the form.
 - **The triage group gets Contribute on the whole site.** The list itself keeps inherited permissions, so every site member can also edit any request through REST or the list UI. The app's triage rules are only enforced in the UI. If that matters, break inheritance on the list and give requesters Contribute with item-level "edit own items only" (list settings → Advanced).
-- **Note the `$TestRun` comment.** It currently says "Set to `$false` to execute" while the value is already `$false`, so the script runs live. Set it to `$true` for a dry run.
+- **`$TestRun` defaults to `$true`**, so a first run only prints what it would do. Set it to `$false` in `config.local.ps1` (or at the top of the script) to make changes.
+- **Tenant values live in `scripts/config.local.ps1`**, which is gitignored and dot-sourced after the placeholders. The committed script holds only placeholders; `config.sample.ps1` shows the shape.
 
 ### scripts/Deploy-RequestTracker.ps1
 
 ```powershell
 #------------------------------------------------------
 # CONFIGURATION - update these values before running
+# Real values can go in scripts/config.local.ps1 (gitignored);
+# anything set there overrides the placeholders below.
 #------------------------------------------------------
 $TenantURL     = "https://yourtenant.sharepoint.com"
 $ClientId      = "00000000-0000-0000-0000-000000000000"   # your PnP PowerShell app registration
-$PackagePath   = "C:\path\to\spfx-request-tracker\sharepoint\solution\request-tracker.sppkg"
-$TestRun       = $false   # Set to $false to upload and publish
+$PackagePath   = Join-Path $PSScriptRoot "..\sharepoint\solution\request-tracker.sppkg"
+$TestRun       = $true    # Set to $false to upload and publish
+
+$LocalConfig = Join-Path $PSScriptRoot "config.local.ps1"
+If (Test-Path $LocalConfig) { . $LocalConfig }
 
 #------------------------------------------------------
 # CONNECT
 #------------------------------------------------------
 Import-Module PnP.PowerShell -ErrorAction Stop
-Connect-PnPOnline -Url $TenantURL -Interactive -ClientId $ClientId
+Connect-PnPOnline -Url $TenantURL -Interactive -ClientId $ClientId -ErrorAction Stop
 
 #------------------------------------------------------
 # MAIN LOGIC
@@ -1025,7 +1036,7 @@ Try {
 }
 ```
 
-- **`$PackagePath` matches the build output.** `package-solution.json` sets `zippedPackage` to `solution/request-tracker.sppkg`, and the build writes it under `sharepoint\solution\`. The `.gitignore` excludes that folder, so the package is never committed.
+- **`$PackagePath` is relative to the script** (`$PSScriptRoot\..\sharepoint\solution\`), which is where the build writes the package, so it works from any clone location. The `.gitignore` excludes that folder, so the package is never committed.
 - **`Get-PnPTenantAppCatalogUrl`** fails fast with a clear message if the tenant has no app catalog yet.
 - **`-Publish -SkipFeatureDeployment`** deploys tenant-wide in one step: no "add an app" per site. It works because `package-solution.json` has `skipFeatureDeployment: true`. The two must agree.
 - **`-Overwrite`** replaces the existing package for an update. Bump `version` in `package-solution.json` with each release so `InstalledVersion` tells you what's live.
@@ -1042,7 +1053,7 @@ To go from a clean clone to a working app page, run these steps in order. The li
    cd request-tracker
    npm install
    ```
-2. **Provision the list.** Edit `$SiteURL` in `scripts/Provision-RequestsList.ps1`, then run it once with `$TestRun = $true` to preview and again with `$false`.
+2. **Provision the list.** Copy `scripts/config.sample.ps1` to `scripts/config.local.ps1` and fill in your tenant URL, site URL and client ID. Run `scripts/Provision-RequestsList.ps1` once as-is to preview (`$TestRun` defaults to `$true`), then again with `$TestRun = $false`.
 3. **Add triagers.** Put people in the **Request Triage** group (Site settings → People and groups). Site admins count as triagers automatically.
 4. **Debug locally (optional).** Set `initialPage` in `config/serve.json` to a page on the dev site, run `npm start`, and load the debug manifests with the SPFx developer toolbar. The Online workbench was retired on Dec 1, 2026.
 5. **Build the package.**

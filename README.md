@@ -38,6 +38,7 @@ New ──> In Review ──> In Progress ──> Resolved
 request-tracker/
 ├── config/package-solution.json        Solution ID, version, .sppkg output path
 ├── scripts/
+│   ├── config.sample.ps1               Template for config.local.ps1 (gitignored)
 │   ├── Provision-RequestsList.ps1      Creates the list, columns, indexes, triage group
 │   └── Deploy-RequestTracker.ps1       Uploads and publishes the .sppkg tenant-wide
 └── src/
@@ -78,11 +79,13 @@ Dependencies only point downward: pages call `RequestService`, and only `Request
    npm install
    ```
 
-2. **Provision the list.** In `scripts/Provision-RequestsList.ps1`, set `$SiteURL` and `$ClientId`. Run once with `$TestRun = $true` to preview, then with `$false` to make the changes.
+2. **Configure the scripts.** Copy `scripts/config.sample.ps1` to `scripts/config.local.ps1` and fill in your tenant URL, site URL and PnP app registration client ID. The file is gitignored and both scripts load it automatically.
 
-3. **Add triagers.** Add people to the **Request Triage** SharePoint group. Site admins count as triagers automatically.
+3. **Provision the list.** Run `scripts/Provision-RequestsList.ps1`. `$TestRun` defaults to `$true`, so the first run only previews; set `$TestRun = $false` in `config.local.ps1` to make the changes.
 
-4. **Build**
+4. **Add triagers.** Add people to the **Request Triage** SharePoint group. Site admins count as triagers automatically.
+
+5. **Build**
 
    ```powershell
    npm run build
@@ -90,9 +93,9 @@ Dependencies only point downward: pages call `RequestService`, and only `Request
 
    This writes `sharepoint/solution/request-tracker.sppkg`.
 
-5. **Deploy.** In `scripts/Deploy-RequestTracker.ps1`, set `$TenantURL`, `$ClientId` and `$PackagePath`, then run it.
+6. **Deploy.** Run `scripts/Deploy-RequestTracker.ps1`. It reads the same `config.local.ps1` and finds the package relative to itself.
 
-6. **Create the app page.** On the site, choose New → Page, select the app page option, and pick **Request Tracker**.
+7. **Create the app page.** On the site, choose New → Page, select the app page option, and pick **Request Tracker**.
 
 ### Local debugging
 
