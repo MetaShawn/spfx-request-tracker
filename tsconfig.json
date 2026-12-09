@@ -1,7 +1,7 @@
 {
   "extends": "./node_modules/@microsoft/spfx-web-build-rig/profiles/default/tsconfig-base.json",
   "compilerOptions": {
-    // Added for PnPjs async paging (for await / async generators) on the ES5 target.
+    // Added for PnPjs async paging (for await / async generators) and Promise.finally on the ES5 target.
     // "lib" replaces the rig's list entirely, so the rig's entries are repeated here.
     "downlevelIteration": true,
     "lib": [
@@ -13,7 +13,8 @@
       "es2015.promise",
       "es2015.proxy",
       "es2018.asynciterable",
-      "es2018.asyncgenerator"
+      "es2018.asyncgenerator",
+      "es2018.promise"
     ]
   },
   "watchOptions": {
