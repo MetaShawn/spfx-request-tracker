@@ -74,8 +74,8 @@ Dependencies only point downward: pages call `RequestService`, and only `Request
 1. **Install**
 
    ```powershell
-   git clone https://github.com/MetaShawn/request-tracker.git
-   cd request-tracker
+   git clone https://github.com/MetaShawn/spfx-request-tracker.git
+   cd spfx-request-tracker
    npm install
    ```
 

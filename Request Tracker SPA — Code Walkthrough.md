@@ -1049,8 +1049,8 @@ To go from a clean clone to a working app page, run these steps in order. The li
 1. **Clone and install.** Node 22, 24 or 26 works, per `engines` in `package.json`.
 
    ```powershell
-   git clone https://github.com/MetaShawn/request-tracker.git
-   cd request-tracker
+   git clone https://github.com/MetaShawn/spfx-request-tracker.git
+   cd spfx-request-tracker
    npm install
    ```
 2. **Provision the list.** Copy `scripts/config.sample.ps1` to `scripts/config.local.ps1` and fill in your tenant URL, site URL and client ID. Run `scripts/Provision-RequestsList.ps1` once as-is to preview (`$TestRun` defaults to `$true`), then again with `$TestRun = $false`.
