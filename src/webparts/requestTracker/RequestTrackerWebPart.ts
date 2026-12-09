@@ -1,96 +1,34 @@
 import * as React from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import { createRoot, Root } from 'react-dom/client';
 import { Version } from '@microsoft/sp-core-library';
-import {
-  type IPropertyPaneConfiguration,
-  PropertyPaneTextField
-} from '@microsoft/sp-property-pane';
 import { BaseClientSideWebPart } from '@microsoft/sp-webpart-base';
-import { IReadonlyTheme } from '@microsoft/sp-component-base';
-
-import * as strings from 'RequestTrackerWebPartStrings';
-import RequestTracker from './components/RequestTracker';
-import { IRequestTrackerProps } from './components/IRequestTrackerProps';
+import { IPropertyPaneConfiguration, PropertyPaneTextField } from '@microsoft/sp-property-pane';
+import App from './components/App';
+import { initSP } from '../../services/pnp';
 
 export interface IRequestTrackerWebPartProps {
-  description: string;
+  listTitle: string;
+  triageGroup: string;
 }
 
 export default class RequestTrackerWebPart extends BaseClientSideWebPart<IRequestTrackerWebPartProps> {
-
-  private _isDarkTheme: boolean = false;
-  private _environmentMessage: string = '';
   private _root: Root | undefined;
 
-  public render(): void {
-    const element: React.ReactElement<IRequestTrackerProps> = React.createElement(
-      RequestTracker,
-      {
-        description: this.properties.description,
-        isDarkTheme: this._isDarkTheme,
-        environmentMessage: this._environmentMessage,
-        userDisplayName: this.context.pageContext.user.displayName
-      }
-    );
+  protected async onInit(): Promise<void> {
+    await super.onInit();
+    initSP(this.context);
+  }
 
+  public render(): void {
     if (!this._root) {
       this._root = createRoot(this.domElement);
     }
-
-    this._root.render(element);
-  }
-
-  protected onInit(): Promise<void> {
-    return this._getEnvironmentMessage().then(message => {
-      this._environmentMessage = message;
-    });
-  }
-
-
-
-  private _getEnvironmentMessage(): Promise<string> {
-    if (!!this.context.sdks.microsoftTeams) { // running in Teams, office.com or Outlook
-      return this.context.sdks.microsoftTeams.teamsJs.app.getContext()
-        .then(context => {
-          let environmentMessage: string = '';
-          switch (context.app.host.name) {
-            case 'Office': // running in Office
-              environmentMessage = this.context.isServedFromLocalhost ? strings.AppLocalEnvironmentOffice : strings.AppOfficeEnvironment;
-              break;
-            case 'Outlook': // running in Outlook
-              environmentMessage = this.context.isServedFromLocalhost ? strings.AppLocalEnvironmentOutlook : strings.AppOutlookEnvironment;
-              break;
-            case 'Teams': // running in Teams
-            case 'TeamsModern':
-              environmentMessage = this.context.isServedFromLocalhost ? strings.AppLocalEnvironmentTeams : strings.AppTeamsTabEnvironment;
-              break;
-            default:
-              environmentMessage = strings.UnknownEnvironment;
-          }
-
-          return environmentMessage;
-        });
-    }
-
-    return Promise.resolve(this.context.isServedFromLocalhost ? strings.AppLocalEnvironmentSharePoint : strings.AppSharePointEnvironment);
-  }
-
-  protected onThemeChanged(currentTheme: IReadonlyTheme | undefined): void {
-    if (!currentTheme) {
-      return;
-    }
-
-    this._isDarkTheme = !!currentTheme.isInverted;
-    const {
-      semanticColors
-    } = currentTheme;
-
-    if (semanticColors) {
-      this.domElement.style.setProperty('--bodyText', semanticColors.bodyText || null);
-      this.domElement.style.setProperty('--link', semanticColors.link || null);
-      this.domElement.style.setProperty('--linkHovered', semanticColors.linkHovered || null);
-    }
-
+    this._root.render(
+      React.createElement(App, {
+        listTitle: this.properties.listTitle || 'Requests',
+        triageGroup: this.properties.triageGroup || 'Request Triage'
+      })
+    );
   }
 
   protected onDispose(): void {
@@ -104,23 +42,16 @@ export default class RequestTrackerWebPart extends BaseClientSideWebPart<IReques
 
   protected getPropertyPaneConfiguration(): IPropertyPaneConfiguration {
     return {
-      pages: [
-        {
-          header: {
-            description: strings.PropertyPaneDescription
-          },
-          groups: [
-            {
-              groupName: strings.BasicGroupName,
-              groupFields: [
-                PropertyPaneTextField('description', {
-                  label: strings.DescriptionFieldLabel
-                })
-              ]
-            }
+      pages: [{
+        header: { description: 'Request Tracker settings' },
+        groups: [{
+          groupName: 'Data',
+          groupFields: [
+            PropertyPaneTextField('listTitle', { label: 'List title' }),
+            PropertyPaneTextField('triageGroup', { label: 'Triage SharePoint group' })
           ]
-        }
-      ]
+        }]
+      }]
     };
   }
 }
